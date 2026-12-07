@@ -1,11 +1,17 @@
-# Uploads public/ to the "files" release on every push:
+# Syncs public/ to the "files" release:
 #   https://github.com/<owner>/<repo>/releases/download/files/<name>
 name: publish
 on:
   push:
     branches: [main]
-    paths: ["public/**"]
+    paths:
+      - "public/**"
+      - ".github/workflows/publish.yml"
+      - ".github/scripts/publish-release-assets.py"
   workflow_dispatch:
+concurrency:
+  group: publish-files
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
@@ -13,11 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
       - name: Upload
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          files=$(ls public | grep -E '^[0-9a-f]{32}$' | sed 's|^|public/|' || true)
-          [ -n "$files" ] || { echo "nothing to upload"; exit 0; }
-          gh release view files >/dev/null 2>&1 || gh release create files --title files --notes ""
-          gh release upload files $files --clobber
+          GH_REPO: ${{ github.repository }}
+        run: python3 .github/scripts/publish-release-assets.py
